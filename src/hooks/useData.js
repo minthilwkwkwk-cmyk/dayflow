@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db.js';
+import { sortCategories } from '../utils/categoryValidation.js';
 
 // Semua hook mengembalikan undefined selama memuat (gunakan untuk loading state) dan
 // otomatis diperbarui saat IndexedDB berubah.
-export const useCategories = () => useLiveQuery(() => db.categories.toArray(), []);
+export const useCategories = () => useLiveQuery(async () => sortCategories(await db.categories.toArray()), []);
 export const useTasks = () => useLiveQuery(() => db.tasks.toArray(), []);
 export const useInstancesOn = (date) =>
   useLiveQuery(() => db.taskInstances.where('date').equals(date).toArray(), [date]);

@@ -26,3 +26,7 @@ export function canDeleteCategory(categories, tasks, id) {
   if (categories.length <= 1) return { ok: false, reason: 'Minimal harus ada satu kategori.', usedBy: 0 };
   return { ok: true, usedBy: tasks.filter((t) => t.categoryId === id).length };
 }
+
+/** Urutan tampilan: waktu dibuat, lalu nama. (IndexedDB mengurutkan menurut UUID, yaitu acak.) */
+export const sortCategories = (list) =>
+  [...list].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.name.localeCompare(b.name, 'id'));

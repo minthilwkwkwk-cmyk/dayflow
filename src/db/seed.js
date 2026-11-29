@@ -14,8 +14,9 @@ export const DEFAULT_CATEGORIES = [
 export async function seedIfNeeded() {
   await db.transaction('rw', db.categories, db.appMeta, async () => {
     if (await db.appMeta.get('seeded')) return;
+    // createdAt dimundurkan 1 ms per kategori: urutan bawaan terjaga dan selalu lebih awal dari kategori buatan pengguna.
     const now = Date.now();
-    await db.categories.bulkAdd(DEFAULT_CATEGORIES.map((c) => ({ id: newId(), ...c, createdAt: now })));
+    await db.categories.bulkAdd(DEFAULT_CATEGORIES.map((c, i) => ({ id: newId(), ...c, createdAt: now - (DEFAULT_CATEGORIES.length - i) })));
     await db.appMeta.bulkPut([
       { key: 'seeded', value: true },
       { key: 'schemaVersion', value: SCHEMA_VERSION },

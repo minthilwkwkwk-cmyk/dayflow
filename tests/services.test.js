@@ -7,6 +7,9 @@ import { seedIfNeeded } from '../src/db/seed.js';
 import { syncInstances, toggleInstance, ensureInstancesForDate } from '../src/services/instanceService.js';
 import { createTask, updateTask, deleteTask, ValidationError } from '../src/services/taskService.js';
 import { dateRange, weekdayOf } from '../src/utils/date.js';
+import { DEFAULT_CATEGORIES } from '../src/db/seed.js';
+import { createCategory } from '../src/services/categoryService.js';
+import { sortCategories } from '../src/utils/categoryValidation.js';
 
 const TODAY = '2026-11-23'; // Senin
 let catId;
@@ -14,7 +17,7 @@ let catId;
 beforeEach(async () => {
   await Promise.all([db.tasks.clear(), db.taskInstances.clear(), db.categories.clear(), db.settings.clear(), db.appMeta.clear()]);
   await seedIfNeeded();
-  catId = (await db.categories.toArray())[0].id;
+  catId = (await db.categories.toArray()).find((c) => c.name === 'Work').id; // jangan andalkan urutan: IndexedDB mengurutkan menurut UUID
 });
 
 const input = (o = {}) => ({
@@ -135,4 +138,18 @@ test('seed kategori default hanya sekali', async () => {
   await seedIfNeeded();
   await seedIfNeeded();
   assert.equal(await db.categories.count(), 6);
+});
+
+test('urutan kategori deterministik: bawaan sesuai spesifikasi, kategori baru di akhir', async () => {
+  const names = async () => sortCategories(await db.categories.toArray()).map((c) => c.name);
+  assert.deepEqual(await names(), DEFAULT_CATEGORIES.map((c) => c.name));
+  await createCategory({ name: 'Hobi', color: '#38bdf8', icon: 'Music' });
+  assert.equal((await names()).at(-1), 'Hobi');
+});
+
+test('sortCategories: waktu dibuat lalu nama; tidak memutasi input', () => {
+  const list = [{ name: 'B', createdAt: 2 }, { name: 'C', createdAt: 1 }, { name: 'A', createdAt: 2 }];
+  assert.deepEqual(sortCategories(list).map((c) => c.name), ['C', 'A', 'B']);
+  assert.deepEqual(list.map((c) => c.name), ['B', 'C', 'A']);
+  assert.deepEqual(sortCategories([{ name: 'Z' }, { name: 'A' }]).map((c) => c.name), ['A', 'Z']); // tanpa createdAt
 });
