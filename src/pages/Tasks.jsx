@@ -7,12 +7,16 @@ import TemplateList from '../components/TemplateList.jsx';
 import TaskForm from '../components/TaskForm.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import UndoToast from '../components/UndoToast.jsx';
+import ChoiceDialog from '../components/ChoiceDialog.jsx';
+import InstanceForm from '../components/InstanceForm.jsx';
 import { useCategories, useInstancesOn, useTasks } from '../hooks/useData.js';
-import { ensureInstancesForDate, toggleInstance } from '../services/instanceService.js';
+import { ensureInstancesForDate, skipInstance, toggleInstance, unskipInstance } from '../services/instanceService.js';
 import { deleteTask, undoDeleteTask } from '../services/taskService.js';
 import { addDays } from '../utils/date.js';
 import { deleteMessage } from '../utils/deleteMessage.js';
 import { formatDateID } from '../utils/format.js';
+import { rowActions } from '../utils/rowActions.js';
+import { summarize } from '../utils/stats.js';
 import { DEFAULT_FILTERS, filterInstances, filterTasks, sortInstances } from '../utils/taskFilters.js';
 
 const TABS = [['checklist', 'Checklist'], ['templates', 'Semua tugas']];
@@ -23,7 +27,9 @@ export default function Tasks({ today }) {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [editor, setEditor] = useState(null); // null = tertutup; { task? } = form terbuka
   const [toDelete, setToDelete] = useState(null);
-  const [toast, setToast] = useState(null); // { id, message, snapshot? } notifikasi hapus + Batalkan
+  const [toast, setToast] = useState(null); // { id, message, undo? } notifikasi + Batalkan
+  const [choice, setChoice] = useState(null);       // { kind: 'delete' | 'edit', instance, template }: pilih cakupan untuk rutinitas
+  const [onceEditor, setOnceEditor] = useState(null); // { instance }: ubah hanya satu tanggal
 
   const categories = useCategories();
   const tasks = useTasks();
@@ -37,25 +43,46 @@ export default function Tasks({ today }) {
 
   const catById = new Map(categories.map((c) => [c.id, c]));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const showToast = (message, undo) => setToast({ id: Date.now(), message, undo });
+
   async function removeFromRow(instance, template) {
     try {
       const snapshot = await deleteTask(template.id, today);
       if (!snapshot.task) return; // sudah terhapus (mis. ketukan ganda)
-      setToast({ id: Date.now(), message: deleteMessage(template, instance, today), snapshot });
+      showToast(deleteMessage(template, instance, today), () => undoDeleteTask(snapshot));
     } catch (e) {
       console.error(e);
-      setToast({ id: Date.now(), message: 'Tugas gagal dihapus. Coba lagi.' });
+      showToast('Tugas gagal dihapus. Coba lagi.');
     }
   }
-  async function undoRemove() {
-    const snapshot = toast?.snapshot;
-    setToast(null);
-    if (!snapshot) return;
-    try { await undoDeleteTask(snapshot); } catch (e) { console.error(e); setToast({ id: Date.now(), message: e.message }); }
+  async function skipRow(instance, template) {
+    setChoice(null);
+    try {
+      await skipInstance(instance.id);
+      showToast(`"${template.title}" dilewati hanya untuk tanggal ini. Tidak dihitung gagal.`, () => unskipInstance(instance.id));
+    } catch (e) {
+      console.error(e);
+      showToast(e.message || 'Gagal melewati tugas. Coba lagi.');
+    }
   }
+  async function runUndo() {
+    const undo = toast?.undo;
+    setToast(null);
+    if (!undo) return;
+    try { await undo(); } catch (e) { console.error(e); showToast(e.message || 'Gagal membatalkan.'); }
+  }
+  // Rutinitas berulang: tanya cakupannya ("hanya tanggal ini" vs "seluruh rutinitas"). Tugas sekali jalan: langsung.
+  const deleteRow = (instance, template) =>
+    (rowActions(instance, template, today).canSkip ? setChoice({ kind: 'delete', instance, template }) : removeFromRow(instance, template));
+  const editRow = (instance, template) =>
+    (rowActions(instance, template, today).canEditOnce ? setChoice({ kind: 'edit', instance, template }) : setEditor({ task: template }));
   const patch = (p) => setFilters((f) => ({ ...f, ...p }));
   const visible = sortInstances(filterInstances(instances, filters));
-  const doneCount = instances.filter((i) => i.completed).length;
+  const sum = summarize(instances); // tugas yang dilewati tidak dihitung
+  const skippedCount = instances.filter((i) => i.skipped).length;
+  const progress = instances.length === 0 ? 'Tidak ada tugas terjadwal'
+    : sum.total === 0 ? 'Semua tugas dilewati'
+    : `${sum.completed} dari ${sum.total} selesai${skippedCount ? ` · ${skippedCount} dilewati` : ''}`;
   const templates = filterTasks(tasks, filters).sort((a, b) => b.createdAt - a.createdAt);
 
   return (
@@ -80,7 +107,7 @@ export default function Tasks({ today }) {
             <div className="text-center">
               <p className="font-medium">{formatDateID(date)}</p>
               <p className="text-xs text-muted">
-                {instances.length > 0 ? `${doneCount} dari ${instances.length} selesai` : 'Tidak ada tugas terjadwal'}
+                {progress}
                 {date !== today && (<> · <button type="button" className="text-accent underline" onClick={() => setDate(today)}>Ke hari ini</button></>)}
               </p>
             </div>
@@ -100,8 +127,9 @@ export default function Tasks({ today }) {
                 return (
                   <TaskItem key={i.id} instance={i} category={catById.get(i.categoryId)}
                     onToggle={(id) => toggleInstance(id).catch(console.error)}
-                    onEdit={template ? () => setEditor({ task: template }) : undefined}
-                    onDelete={template ? () => removeFromRow(i, template) : undefined} />
+                    onEdit={template ? () => editRow(i, template) : undefined}
+                    onDelete={template ? () => deleteRow(i, template) : undefined}
+                    onRestore={i.skipped ? (id) => unskipInstance(id).catch(console.error) : undefined} />
                 );
               })}
             </ul>
@@ -120,7 +148,26 @@ export default function Tasks({ today }) {
         <Plus size={20} aria-hidden /> Tambah
       </button>
 
-      {toast && <UndoToast key={toast.id} message={toast.message} onUndo={toast.snapshot ? undoRemove : undefined} onDismiss={() => setToast(null)} />}
+      {toast && <UndoToast key={toast.id} message={toast.message} onUndo={toast.undo ? runUndo : undefined} onDismiss={() => setToast(null)} />}
+
+      {choice?.kind === 'delete' && (
+        <ChoiceDialog title={`Hapus "${choice.template.title}"?`} message="Ini rutinitas berulang. Pilih cakupannya." onCancel={() => setChoice(null)}
+          options={[
+            { label: 'Lewati hanya tanggal ini', description: 'Rutinitas tetap berjalan di hari lain. Tanggal ini tidak dihitung gagal.', onSelect: () => skipRow(choice.instance, choice.template) },
+            { label: 'Hapus seluruh rutinitas', description: 'Tidak dijadwalkan lagi mulai hari ini. Riwayat tetap tersimpan.', danger: true,
+              onSelect: () => { const c = choice; setChoice(null); removeFromRow(c.instance, c.template); } },
+          ]} />
+      )}
+      {choice?.kind === 'edit' && (
+        <ChoiceDialog title={`Ubah "${choice.template.title}"?`} message="Ini rutinitas berulang. Pilih cakupannya." onCancel={() => setChoice(null)}
+          options={[
+            { label: 'Ubah hanya tanggal ini', description: 'Judul, kategori, prioritas, atau jam untuk satu tanggal. Hari lain tidak berubah.',
+              onSelect: () => { setOnceEditor({ instance: choice.instance }); setChoice(null); } },
+            { label: 'Ubah seluruh rutinitas', description: 'Berlaku mulai hari ini. Riwayat tidak berubah.',
+              onSelect: () => { setEditor({ task: choice.template }); setChoice(null); } },
+          ]} />
+      )}
+      {onceEditor && <InstanceForm instance={onceEditor.instance} categories={categories} today={today} onClose={() => setOnceEditor(null)} />}
 
       {editor && (
         <TaskForm task={editor.task} categories={categories} today={today}

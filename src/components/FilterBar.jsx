@@ -24,6 +24,7 @@ export default function FilterBar({ filters, onChange, categories, showStatus = 
           <option value="all">Semua status</option>
           <option value="pending">Belum selesai</option>
           <option value="done">Selesai</option>
+          <option value="skipped">Dilewati</option>
         </select>
       )}
     </div>

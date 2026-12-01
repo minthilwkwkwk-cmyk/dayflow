@@ -83,6 +83,7 @@ function checkRecords(data, errors) {
     if (!isValidDateStr(x.date)) add(`${w}: tanggal tidak valid.`);
     if (typeof x.completed !== 'boolean') add(`${w}: completed harus true/false.`);
     if (x.completedAt !== null && typeof x.completedAt !== 'number') add(`${w}: completedAt tidak valid.`);
+    for (const flag of ['skipped', 'overridden']) if (x[flag] !== undefined && typeof x[flag] !== 'boolean') add(`${w}: ${flag} harus true/false.`);
     const key = `${x.taskId}|${x.date}`;
     if (pairs.has(key)) add(`taskInstances: instance ganda untuk tugas ${x.taskId} pada ${x.date}.`);
     pairs.add(key);

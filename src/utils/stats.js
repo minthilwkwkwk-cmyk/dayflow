@@ -2,12 +2,18 @@ import { addDays, dateRange, weekdayOf } from './date.js';
 import { WEEKDAY_LABELS } from './constants.js';
 
 /** Persentase selesai, atau null bila tidak ada tugas (bukan 0%). */
-export const completionRate = (list) =>
-  list.length === 0 ? null : Math.round((list.filter((i) => i.completed).length / list.length) * 100);
+/** Tugas yang dilewati (skipped) bukan "gagal": dikeluarkan dari semua perhitungan. */
+const counted = (list) => list.filter((i) => !i.skipped);
+
+export const completionRate = (list) => {
+  const c = counted(list);
+  return c.length === 0 ? null : Math.round((c.filter((i) => i.completed).length / c.length) * 100);
+};
 
 export function summarize(list) {
-  const completed = list.filter((i) => i.completed).length;
-  return { total: list.length, completed, pending: list.length - completed, rate: completionRate(list) };
+  const c = counted(list);
+  const completed = c.filter((i) => i.completed).length;
+  return { total: c.length, completed, pending: c.length - completed, rate: completionRate(c) };
 }
 
 /**
@@ -36,6 +42,7 @@ export function categoryPerformance(instances) {
   }
   return [...groups.values()]
     .map(({ items, ...g }) => ({ ...g, ...summarize(items) }))
+    .filter((c) => c.total > 0) // kategori yang seluruh tugasnya dilewati tidak ditampilkan
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'id'));
 }
 
@@ -45,7 +52,8 @@ export function categoryPerformance(instances) {
  * Instance hari ini yang belum selesai belum memutus streak (harinya belum berakhir).
  */
 export function currentStreak(taskInstances, today) {
-  const past = taskInstances.filter((i) => i.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  // Hari yang dilewati diperlakukan seperti hari tanpa jadwal: tidak memutus dan tidak menambah streak.
+  const past = taskInstances.filter((i) => i.date <= today && !i.skipped).sort((a, b) => b.date.localeCompare(a.date));
   let streak = 0;
   for (const i of past) {
     if (i.completed) streak++;
@@ -75,7 +83,7 @@ export function bestCurrentStreak(instances, today, taskIds) {
 
 /** Streak terpanjang sepanjang riwayat; hari ini yang belum selesai diabaikan (belum memutus). */
 export function longestStreak(taskInstances, today) {
-  const sorted = taskInstances.filter((i) => i.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = taskInstances.filter((i) => i.date <= today && !i.skipped).sort((a, b) => a.date.localeCompare(b.date));
   let best = 0;
   let run = 0;
   for (const i of sorted) {
@@ -93,7 +101,7 @@ export function streaksByTask(instances, today, tasks) {
     .filter((t) => t.type === 'RECURRING')
     .map((t) => {
       const list = byTask.get(t.id) ?? [];
-      const past = list.filter((i) => i.date <= today);
+      const past = list.filter((i) => i.date <= today && !i.skipped);
       return {
         taskId: t.id, title: t.title, current: currentStreak(list, today), longest: longestStreak(list, today),
         scheduled: past.length, completed: past.filter((i) => i.completed).length,

@@ -48,7 +48,7 @@ export default function DashboardView({ today, hour, tasks, categories, todayIns
               </div>
               <div className="mt-3"><ProgressBar value={day.rate} label="Progres tugas hari ini" /></div>
               <p className="mt-3 text-sm text-muted">
-                {day.total === 0 ? 'Tidak ada tugas terjadwal hari ini.' : `${day.completed} selesai · ${day.pending} belum selesai`}
+                {day.total === 0 ? (todayInstances.length > 0 ? 'Semua tugas hari ini dilewati.' : 'Tidak ada tugas terjadwal hari ini.') : `${day.completed} selesai · ${day.pending} belum selesai`}
               </p>
             </div>
             <div className="card flex items-center gap-3">

@@ -48,3 +48,13 @@ export function planInstances({ tasks, categories, from, to, existingKeys, makeI
  * belum selesai. Tanggal lampau dan yang sudah selesai adalah riwayat dan tidak pernah disentuh.
  */
 export const isPurgeable = (instance, today) => instance.date >= today && !instance.completed;
+
+/**
+ * Boleh dibangun ulang saat template DIEDIT: hari ini/mendatang, belum selesai, dan bukan keputusan per-hari
+ * pengguna (dilewati / diubah hanya untuk tanggal itu). Keputusan per-hari tidak boleh hilang karena edit rutinitas.
+ */
+export const isRebuildable = (instance, today) => isPurgeable(instance, today) && !instance.skipped && !instance.overridden;
+
+/** Keputusan per-hari yang tanggalnya sudah tidak termasuk jadwal template baru ikut dibersihkan. */
+export const shouldRebuild = (instance, task, today) =>
+  isRebuildable(instance, today) || (isPurgeable(instance, today) && !isScheduledOn(task, instance.date));

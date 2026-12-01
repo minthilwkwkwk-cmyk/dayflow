@@ -1,6 +1,8 @@
 import { db, newId } from '../db/db.js';
 import { addDays } from '../utils/date.js';
-import { planInstances, instanceKey, isPurgeable } from '../utils/instancePlanner.js';
+import { planInstances, instanceKey, shouldRebuild } from '../utils/instancePlanner.js';
+import { validateInstanceInput } from '../utils/taskValidation.js';
+import { ValidationError } from './errors.js';
 
 export const HORIZON_DAYS = 14;
 const WATERMARK = 'generatedThrough';
@@ -49,7 +51,7 @@ export async function syncInstances(today, horizon = HORIZON_DAYS) {
  */
 export async function rebuildFutureInstances(task, today, horizon = HORIZON_DAYS) {
   return db.transaction('rw', db.tasks, db.taskInstances, db.categories, db.appMeta, async () => {
-    await db.taskInstances.where('taskId').equals(task.id).and((i) => isPurgeable(i, today)).delete();
+    await db.taskInstances.where('taskId').equals(task.id).and((i) => shouldRebuild(i, task, today)).delete();
     const from = task.type === 'ONE_TIME' ? task.scheduledDate : task.scheduledDate > today ? task.scheduledDate : today;
     const to = addDays(today, horizon);
     if (from > to) return 0;
@@ -66,7 +68,7 @@ export async function rebuildFutureInstances(task, today, horizon = HORIZON_DAYS
 export async function toggleInstance(id) {
   return db.transaction('rw', db.taskInstances, async () => {
     const cur = await db.taskInstances.get(id);
-    if (!cur) return null;
+    if (!cur || cur.skipped) return null; // yang dilewati harus dipulihkan dulu
     const completed = !cur.completed;
     await db.taskInstances.update(id, { completed, completedAt: completed ? Date.now() : null });
     return completed;
@@ -87,5 +89,46 @@ export async function ensureInstancesForDate(date, today) {
     });
     if (plan.length) await db.taskInstances.bulkAdd(plan);
     return plan.length;
+  });
+}
+
+const fail = (msg) => new ValidationError({ instance: msg }, msg);
+
+/** Melewati satu tanggal saja. Tidak dihitung gagal. Instance tetap ada (bertanda skipped) agar tidak dibuat ulang. */
+export async function skipInstance(id) {
+  return db.transaction('rw', db.taskInstances, async () => {
+    const cur = await db.taskInstances.get(id);
+    if (!cur) throw fail('Catatan tidak ditemukan.');
+    if (cur.completed) throw fail('Tugas yang sudah selesai tidak bisa dilewati. Batalkan centang dulu.');
+    await db.taskInstances.update(id, { skipped: true });
+  });
+}
+
+export async function unskipInstance(id) {
+  return db.transaction('rw', db.taskInstances, async () => {
+    if (!(await db.taskInstances.get(id))) throw fail('Catatan tidak ditemukan.');
+    await db.taskInstances.update(id, { skipped: false });
+  });
+}
+
+/**
+ * Mengubah satu tanggal saja (judul, kategori, prioritas, jam). Rutinitasnya tidak berubah, dan perubahan ini
+ * tidak tertimpa saat rutinitas diedit kemudian (overridden). Hanya hari ini/mendatang yang belum selesai.
+ */
+export async function updateInstanceOnce(id, input, today) {
+  return db.transaction('rw', db.taskInstances, db.categories, async () => {
+    const cur = await db.taskInstances.get(id);
+    if (!cur) throw fail('Catatan tidak ditemukan.');
+    if (cur.completed || cur.skipped || cur.date < today) {
+      throw fail('Hanya tugas yang belum selesai, pada hari ini atau mendatang, yang bisa diubah untuk satu tanggal.');
+    }
+    const cats = await db.categories.toArray();
+    const { valid, errors } = validateInstanceInput(input, cats.map((c) => c.id));
+    if (!valid) throw new ValidationError(errors);
+    const cat = cats.find((c) => c.id === input.categoryId);
+    await db.taskInstances.update(id, {
+      title: input.title.trim(), categoryId: cat.id, categoryName: cat.name, priority: input.priority,
+      scheduledTime: input.scheduledTime || null, overridden: true,
+    });
   });
 }

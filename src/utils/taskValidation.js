@@ -42,3 +42,15 @@ export function normalizeTaskInput(input) {
     recurrence,
   };
 }
+
+/** Perubahan untuk satu tanggal saja: hanya field snapshot yang tampil di checklist. */
+export function validateInstanceInput(input, categoryIds) {
+  const errors = {};
+  const title = (input.title ?? '').trim();
+  if (!title) errors.title = 'Judul wajib diisi.';
+  else if (title.length > 100) errors.title = 'Judul maksimal 100 karakter.';
+  if (!categoryIds.includes(input.categoryId)) errors.categoryId = 'Pilih kategori.';
+  if (!PRIORITY_IDS.includes(input.priority)) errors.priority = 'Pilih prioritas.';
+  if (input.scheduledTime && !TIME_RE.test(input.scheduledTime)) errors.scheduledTime = 'Format jam tidak valid.';
+  return { valid: Object.keys(errors).length === 0, errors };
+}

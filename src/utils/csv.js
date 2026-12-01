@@ -31,7 +31,7 @@ const COLUMNS = [
   { header: 'Kategori', value: (i) => i.categoryName },
   { header: 'Prioritas', value: (i) => PRIORITIES[i.priority]?.label ?? i.priority },
   { header: 'Jam', value: (i) => i.scheduledTime ?? '' },
-  { header: 'Status', value: (i) => (i.completed ? 'Selesai' : 'Belum selesai') },
+  { header: 'Status', value: (i) => (i.skipped ? 'Dilewati' : i.completed ? 'Selesai' : 'Belum selesai') },
   { header: 'Waktu selesai', value: (i) => formatLocalDateTime(i.completedAt) },
   { header: 'ID tugas', value: (i) => i.taskId },
 ];
