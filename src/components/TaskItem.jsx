@@ -1,11 +1,12 @@
 import { Check, Pencil } from 'lucide-react';
 import { CategoryChip, PriorityBadge } from './Badges.jsx';
+import SwipeableRow from './SwipeableRow.jsx';
 
 /** Satu baris checklist (task instance). Nama kategori memakai snapshot; warna dari kategori aktif. */
-export default function TaskItem({ instance, category, onToggle, onEdit }) {
+export default function TaskItem({ instance, category, onToggle, onEdit, onDelete }) {
   const done = instance.completed;
-  return (
-    <li className="flex items-center gap-1 rounded-xl border border-line bg-surface pr-1">
+  const body = (
+    <>
       <button type="button" role="checkbox" aria-checked={done}
         aria-label={`${done ? 'Batalkan selesai' : 'Tandai selesai'}: ${instance.title}`}
         disabled={!onToggle} onClick={() => onToggle?.(instance.id)}
@@ -28,6 +29,10 @@ export default function TaskItem({ instance, category, onToggle, onEdit }) {
           <Pencil size={16} aria-hidden />
         </button>
       )}
-    </li>
+    </>
   );
+  if (onDelete) {
+    return <SwipeableRow onDelete={onDelete} deleteLabel={`Hapus tugas: ${instance.title}`}>{body}</SwipeableRow>;
+  }
+  return <li className="flex items-center gap-1 rounded-xl border border-line bg-surface pr-1">{body}</li>;
 }
