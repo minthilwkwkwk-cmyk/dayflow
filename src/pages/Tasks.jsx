@@ -6,10 +6,12 @@ import TaskItem from '../components/TaskItem.jsx';
 import TemplateList from '../components/TemplateList.jsx';
 import TaskForm from '../components/TaskForm.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import UndoToast from '../components/UndoToast.jsx';
 import { useCategories, useInstancesOn, useTasks } from '../hooks/useData.js';
 import { ensureInstancesForDate, toggleInstance } from '../services/instanceService.js';
-import { deleteTask } from '../services/taskService.js';
+import { deleteTask, undoDeleteTask } from '../services/taskService.js';
 import { addDays } from '../utils/date.js';
+import { deleteMessage } from '../utils/deleteMessage.js';
 import { formatDateID } from '../utils/format.js';
 import { DEFAULT_FILTERS, filterInstances, filterTasks, sortInstances } from '../utils/taskFilters.js';
 
@@ -21,6 +23,7 @@ export default function Tasks({ today }) {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [editor, setEditor] = useState(null); // null = tertutup; { task? } = form terbuka
   const [toDelete, setToDelete] = useState(null);
+  const [toast, setToast] = useState(null); // { id, message, snapshot? } notifikasi hapus + Batalkan
 
   const categories = useCategories();
   const tasks = useTasks();
@@ -34,6 +37,22 @@ export default function Tasks({ today }) {
 
   const catById = new Map(categories.map((c) => [c.id, c]));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
+  async function removeFromRow(instance, template) {
+    try {
+      const snapshot = await deleteTask(template.id, today);
+      if (!snapshot.task) return; // sudah terhapus (mis. ketukan ganda)
+      setToast({ id: Date.now(), message: deleteMessage(template, instance, today), snapshot });
+    } catch (e) {
+      console.error(e);
+      setToast({ id: Date.now(), message: 'Tugas gagal dihapus. Coba lagi.' });
+    }
+  }
+  async function undoRemove() {
+    const snapshot = toast?.snapshot;
+    setToast(null);
+    if (!snapshot) return;
+    try { await undoDeleteTask(snapshot); } catch (e) { console.error(e); setToast({ id: Date.now(), message: e.message }); }
+  }
   const patch = (p) => setFilters((f) => ({ ...f, ...p }));
   const visible = sortInstances(filterInstances(instances, filters));
   const doneCount = instances.filter((i) => i.completed).length;
@@ -81,7 +100,8 @@ export default function Tasks({ today }) {
                 return (
                   <TaskItem key={i.id} instance={i} category={catById.get(i.categoryId)}
                     onToggle={(id) => toggleInstance(id).catch(console.error)}
-                    onEdit={template ? () => setEditor({ task: template }) : undefined} />
+                    onEdit={template ? () => setEditor({ task: template }) : undefined}
+                    onDelete={template ? () => removeFromRow(i, template) : undefined} />
                 );
               })}
             </ul>
@@ -99,6 +119,8 @@ export default function Tasks({ today }) {
         className="btn-primary fixed bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] right-4 z-10 h-14 rounded-full px-5 shadow-lg md:bottom-8 md:right-8">
         <Plus size={20} aria-hidden /> Tambah
       </button>
+
+      {toast && <UndoToast key={toast.id} message={toast.message} onUndo={toast.snapshot ? undoRemove : undefined} onDismiss={() => setToast(null)} />}
 
       {editor && (
         <TaskForm task={editor.task} categories={categories} today={today}
