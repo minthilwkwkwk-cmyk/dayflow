@@ -1,4 +1,4 @@
-import { diffDays, weekdayOf } from './date.js';
+import { addDays, diffDays, weekdayOf } from './date.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER } from './constants.js';
 
 /**
@@ -56,4 +56,13 @@ export function describeRecurrence(task) {
   }
   if (rec.kind === 'custom') return `Setiap ${rec.interval} hari`;
   return '-';
+}
+
+/** Tanggal terjadwal pertama pada/setelah `from` (paling jauh ~2 tahun). null bila tidak ada. */
+export function nextOccurrence(task, from, horizonDays = 800) {
+  for (let i = 0; i <= horizonDays; i++) {
+    const d = addDays(from, i);
+    if (isScheduledOn(task, d)) return d;
+  }
+  return null;
 }

@@ -29,7 +29,7 @@ function initialState(task, categories, defaultDate) {
   };
 }
 
-export default function TaskForm({ task, categories, today, defaultDate, onClose }) {
+export default function TaskForm({ task, categories, today, defaultDate, onClose, onSaved }) {
   const editing = Boolean(task);
   const [f, setF] = useState(() => initialState(task, categories, defaultDate));
   const [errors, setErrors] = useState({});
@@ -50,8 +50,8 @@ export default function TaskForm({ task, categories, today, defaultDate, onClose
       : { kind: 'daily' };
     const input = { ...f, recurrence };
     try {
-      if (editing) await updateTask(task.id, input, today);
-      else await createTask(input, today);
+      const saved = editing ? await updateTask(task.id, input, today) : await createTask(input, today);
+      onSaved?.(saved, !editing);
       onClose();
     } catch (err) {
       if (err instanceof ValidationError) setErrors(err.errors);

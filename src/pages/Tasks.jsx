@@ -1,34 +1,30 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck, ChevronLeft, ChevronRight, ListChecks, Plus } from 'lucide-react';
+import { CalendarCheck, ListChecks, Plus } from 'lucide-react';
 import EmptyState from '../components/EmptyState.jsx';
 import FilterBar from '../components/FilterBar.jsx';
+import DateNavigator from '../components/DateNavigator.jsx';
 import TaskItem from '../components/TaskItem.jsx';
-import TemplateList from '../components/TemplateList.jsx';
 import TaskForm from '../components/TaskForm.jsx';
-import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import UndoToast from '../components/UndoToast.jsx';
 import ChoiceDialog from '../components/ChoiceDialog.jsx';
 import InstanceForm from '../components/InstanceForm.jsx';
 import { useCategories, useInstancesOn, useTasks } from '../hooks/useData.js';
 import { ensureInstancesForDate, skipInstance, toggleInstance, unskipInstance } from '../services/instanceService.js';
 import { deleteTask, undoDeleteTask } from '../services/taskService.js';
-import { addDays } from '../utils/date.js';
 import { deleteMessage } from '../utils/deleteMessage.js';
-import { formatDateID } from '../utils/format.js';
 import { rowActions } from '../utils/rowActions.js';
+import { saveMessage } from '../utils/saveMessage.js';
 import { summarize } from '../utils/stats.js';
-import { DEFAULT_FILTERS, filterInstances, filterTasks, sortInstances } from '../utils/taskFilters.js';
+import { DEFAULT_FILTERS, filterInstances, sortInstances } from '../utils/taskFilters.js';
 
-const TABS = [['checklist', 'Checklist'], ['templates', 'Semua tugas']];
+const filtersActive = (f) => Object.keys(DEFAULT_FILTERS).some((k) => f[k] !== DEFAULT_FILTERS[k]);
 
 export default function Tasks({ today }) {
-  const [tab, setTab] = useState('checklist');
   const [date, setDate] = useState(today);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [editor, setEditor] = useState(null); // null = tertutup; { task? } = form terbuka
-  const [toDelete, setToDelete] = useState(null);
-  const [toast, setToast] = useState(null); // { id, message, undo? } notifikasi + Batalkan
-  const [choice, setChoice] = useState(null);       // { kind: 'delete' | 'edit', instance, template }: pilih cakupan untuk rutinitas
+  const [editor, setEditor] = useState(null);         // null = tertutup; { task? } = form tugas terbuka
+  const [toast, setToast] = useState(null);           // { id, message, undo?, action? }
+  const [choice, setChoice] = useState(null);         // { kind: 'delete' | 'edit', instance, template }: cakupan untuk rutinitas
   const [onceEditor, setOnceEditor] = useState(null); // { instance }: ubah hanya satu tanggal
 
   const categories = useCategories();
@@ -43,7 +39,15 @@ export default function Tasks({ today }) {
 
   const catById = new Map(categories.map((c) => [c.id, c]));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
-  const showToast = (message, undo) => setToast({ id: Date.now(), message, undo });
+  const showToast = (message, undo, action) => setToast({ id: Date.now(), message, undo, action });
+
+  // Setelah menyimpan: sebutkan kapan tugas muncul. Tombol "Lihat" bila tugas tidak terlihat sekarang
+  // (tanggal lain, atau tersembunyi oleh filter yang aktif); melompat ke tanggalnya dan mereset filter.
+  function onSaved(task, created) {
+    const { text, target } = saveMessage(task, { created, today });
+    const needsJump = target && (target !== date || filtersActive(filters));
+    showToast(text, undefined, needsJump ? { label: 'Lihat', onClick: () => { setFilters(DEFAULT_FILTERS); setDate(target); setToast(null); } } : undefined);
+  }
 
   async function removeFromRow(instance, template) {
     try {
@@ -76,6 +80,7 @@ export default function Tasks({ today }) {
     (rowActions(instance, template, today).canSkip ? setChoice({ kind: 'delete', instance, template }) : removeFromRow(instance, template));
   const editRow = (instance, template) =>
     (rowActions(instance, template, today).canEditOnce ? setChoice({ kind: 'edit', instance, template }) : setEditor({ task: template }));
+
   const patch = (p) => setFilters((f) => ({ ...f, ...p }));
   const visible = sortInstances(filterInstances(instances, filters));
   const sum = summarize(instances); // tugas yang dilewati tidak dihitung
@@ -83,64 +88,33 @@ export default function Tasks({ today }) {
   const progress = instances.length === 0 ? 'Tidak ada tugas terjadwal'
     : sum.total === 0 ? 'Semua tugas dilewati'
     : `${sum.completed} dari ${sum.total} selesai${skippedCount ? ` · ${skippedCount} dilewati` : ''}`;
-  const templates = filterTasks(tasks, filters).sort((a, b) => b.createdAt - a.createdAt);
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Tugas</h1>
 
-      <div role="tablist" aria-label="Tampilan tugas" className="grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-raised p-1">
-        {TABS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`min-h-10 rounded-lg text-sm font-medium transition-colors ${tab === id ? 'bg-accent text-white' : 'text-muted'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <FilterBar filters={filters} onChange={patch} categories={categories} showStatus />
+      <DateNavigator date={date} today={today} onChange={setDate} subtitle={progress} />
 
-      <FilterBar filters={filters} onChange={patch} categories={categories} showStatus={tab === 'checklist'} />
-
-      {tab === 'checklist' ? (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <button type="button" className="btn-ghost w-11 px-0" aria-label="Hari sebelumnya" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={18} aria-hidden /></button>
-            <div className="text-center">
-              <p className="font-medium">{formatDateID(date)}</p>
-              <p className="text-xs text-muted">
-                {progress}
-                {date !== today && (<> · <button type="button" className="text-accent underline" onClick={() => setDate(today)}>Ke hari ini</button></>)}
-              </p>
-            </div>
-            <button type="button" className="btn-ghost w-11 px-0" aria-label="Hari berikutnya" onClick={() => setDate(addDays(date, 1))}><ChevronRight size={18} aria-hidden /></button>
-          </div>
-
-          {instances.length === 0 ? (
-            <EmptyState icon={CalendarCheck} title="Tidak ada tugas pada tanggal ini">
-              {tasks.length === 0 ? 'Tekan tombol Tambah untuk membuat tugas pertama.' : 'Tidak ada tugas atau rutinitas yang dijadwalkan pada tanggal ini.'}
-            </EmptyState>
-          ) : visible.length === 0 ? (
-            <EmptyState icon={ListChecks} title="Tidak ada hasil">Ubah atau hapus filter untuk melihat tugas lain.</EmptyState>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {visible.map((i) => {
-                const template = taskById.get(i.taskId);
-                return (
-                  <TaskItem key={i.id} instance={i} category={catById.get(i.categoryId)}
-                    onToggle={(id) => toggleInstance(id).catch(console.error)}
-                    onEdit={template ? () => editRow(i, template) : undefined}
-                    onDelete={template ? () => deleteRow(i, template) : undefined}
-                    onRestore={i.skipped ? (id) => unskipInstance(id).catch(console.error) : undefined} />
-                );
-              })}
-            </ul>
-          )}
-        </>
-      ) : tasks.length === 0 ? (
-        <EmptyState icon={ListChecks} title="Belum ada tugas">Tekan tombol Tambah untuk membuat tugas atau rutinitas pertama.</EmptyState>
-      ) : templates.length === 0 ? (
+      {instances.length === 0 ? (
+        <EmptyState icon={CalendarCheck} title="Tidak ada tugas pada tanggal ini">
+          {tasks.length === 0 ? 'Tekan tombol Tambah untuk membuat tugas pertama.' : 'Tidak ada tugas atau rutinitas yang dijadwalkan pada tanggal ini.'}
+        </EmptyState>
+      ) : visible.length === 0 ? (
         <EmptyState icon={ListChecks} title="Tidak ada hasil">Ubah atau hapus filter untuk melihat tugas lain.</EmptyState>
       ) : (
-        <TemplateList tasks={templates} categories={categories} onEdit={(task) => setEditor({ task })} onDelete={setToDelete} />
+        <ul className="flex flex-col gap-2">
+          {visible.map((i) => {
+            const template = taskById.get(i.taskId);
+            return (
+              <TaskItem key={i.id} instance={i} category={catById.get(i.categoryId)}
+                onToggle={(id) => toggleInstance(id).catch(console.error)}
+                onEdit={template ? () => editRow(i, template) : undefined}
+                onDelete={template ? () => deleteRow(i, template) : undefined}
+                onRestore={i.skipped ? (id) => unskipInstance(id).catch(console.error) : undefined} />
+            );
+          })}
+        </ul>
       )}
 
       <button type="button" onClick={() => setEditor({})} aria-label="Tambah tugas"
@@ -148,7 +122,7 @@ export default function Tasks({ today }) {
         <Plus size={20} aria-hidden /> Tambah
       </button>
 
-      {toast && <UndoToast key={toast.id} message={toast.message} onUndo={toast.undo ? runUndo : undefined} onDismiss={() => setToast(null)} />}
+      {toast && <UndoToast key={toast.id} message={toast.message} action={toast.action} onUndo={toast.undo ? runUndo : undefined} onDismiss={() => setToast(null)} />}
 
       {choice?.kind === 'delete' && (
         <ChoiceDialog title={`Hapus "${choice.template.title}"?`} message="Ini rutinitas berulang. Pilih cakupannya." onCancel={() => setChoice(null)}
@@ -170,15 +144,8 @@ export default function Tasks({ today }) {
       {onceEditor && <InstanceForm instance={onceEditor.instance} categories={categories} today={today} onClose={() => setOnceEditor(null)} />}
 
       {editor && (
-        <TaskForm task={editor.task} categories={categories} today={today}
-          defaultDate={date >= today ? date : today} onClose={() => setEditor(null)} />
-      )}
-      {toDelete && (
-        <ConfirmDialog title="Hapus tugas?"
-          message={`"${toDelete.title}" tidak akan dijadwalkan lagi mulai hari ini. Riwayat yang sudah tercatat tetap tersimpan.`}
-          confirmLabel="Hapus tugas"
-          onCancel={() => setToDelete(null)}
-          onConfirm={async () => { await deleteTask(toDelete.id, today); setToDelete(null); }} />
+        <TaskForm task={editor.task} categories={categories} today={today} defaultDate={date >= today ? date : today}
+          onSaved={onSaved} onClose={() => setEditor(null)} />
       )}
     </div>
   );
