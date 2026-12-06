@@ -95,7 +95,7 @@ export default function Tasks({ today }) {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Tugas</h1>
 
-      <FilterBar filters={filters} onChange={patch} categories={categories} showStatus />
+      <FilterBar filters={filters} onChange={patch} categories={categories} />
       <DateNavigator date={date} today={today} onChange={setDate} subtitle={progress} />
 
       {instances.length === 0 ? (

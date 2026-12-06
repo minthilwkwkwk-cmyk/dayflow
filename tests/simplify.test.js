@@ -68,3 +68,13 @@ test('tugas sekali jalan di masa lalu tetap membuat instance di tanggalnya (peri
   const t = await createTask({ title: 'Lupa kemarin', categoryId: work.id, type: 'ONE_TIME', scheduledDate: '2026-11-20', scheduledTime: '', recurrence: { kind: 'none' } }, '2026-11-25');
   assert.deepEqual((await db.taskInstances.where('taskId').equals(t.id).toArray()).map((i) => i.date), ['2026-11-20']);
 });
+
+test('describeFilters: hanya kategori dan status yang aktif; pencarian tidak dihitung; kategori terhapus tetap diberi nama', async () => {
+  const { describeFilters, DEFAULT_FILTERS } = await import('../src/utils/taskFilters.js');
+  const cats = [{ id: 'c1', name: 'Health' }];
+  assert.deepEqual(describeFilters(DEFAULT_FILTERS, cats), []);
+  assert.deepEqual(describeFilters({ ...DEFAULT_FILTERS, search: 'lari' }, cats), []);
+  assert.deepEqual(describeFilters({ categoryId: 'c1', status: 'all', search: '' }, cats), [{ key: 'categoryId', label: 'Health' }]);
+  assert.deepEqual(describeFilters({ categoryId: 'c1', status: 'skipped', search: '' }, cats).map((x) => x.label), ['Health', 'Dilewati']);
+  assert.deepEqual(describeFilters({ categoryId: 'hilang', status: 'pending', search: '' }, cats).map((x) => x.label), ['Kategori terhapus', 'Belum selesai']);
+});

@@ -23,3 +23,16 @@ export function sortInstances(instances) {
       a.title.localeCompare(b.title, 'id')
   );
 }
+
+const STATUS_LABEL = { pending: 'Belum selesai', done: 'Selesai', skipped: 'Dilewati' };
+
+/**
+ * Filter yang sedang aktif (kategori, status) sebagai daftar { key, label } untuk badge dan chip.
+ * Pencarian tidak dihitung: kolomnya sendiri sudah terlihat.
+ */
+export function describeFilters(f, categories = []) {
+  const out = [];
+  if (f.categoryId !== DEFAULT_FILTERS.categoryId) out.push({ key: 'categoryId', label: categories.find((c) => c.id === f.categoryId)?.name ?? 'Kategori terhapus' });
+  if (f.status !== DEFAULT_FILTERS.status) out.push({ key: 'status', label: STATUS_LABEL[f.status] ?? f.status });
+  return out;
+}
