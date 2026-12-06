@@ -79,7 +79,7 @@ test('edit template tidak mengubah riwayat; hari ini/mendatang yang belum selesa
   const day = '2026-11-25';
   const done = (await instancesOf(t.id)).find((i) => i.date === day);
   await toggleInstance(done.id);
-  await updateTask(t.id, input({ title: 'Judul baru', priority: 'high' }), day);
+  await updateTask(t.id, input({ title: 'Judul baru', scheduledTime: '08:00' }), day);
   const list = await instancesOf(t.id);
   const byDate = (d) => list.find((i) => i.date === d);
   assert.equal(byDate('2026-11-23').title, 'Membaca buku');  // lampau = riwayat
@@ -87,7 +87,8 @@ test('edit template tidak mengubah riwayat; hari ini/mendatang yang belum selesa
   assert.equal(byDate(day).title, 'Membaca buku');            // sudah selesai = riwayat
   assert.equal(byDate(day).completed, true);
   assert.equal(byDate('2026-11-26').title, 'Judul baru');     // mendatang & belum selesai
-  assert.equal(byDate('2026-11-26').priority, 'high');
+  assert.equal(byDate('2026-11-26').scheduledTime, '08:00');   // perubahan jam ikut ke jadwal mendatang
+  assert.equal(byDate('2026-11-24').scheduledTime, null);       // riwayat tidak berubah
   noDuplicates(list);
 });
 

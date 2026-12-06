@@ -60,8 +60,14 @@ export default function SwipeableRow({ onDelete, deleteLabel, children }) {
       <div className="absolute inset-y-0 right-0 flex" style={{ width: SWIPE_WIDTH }}>
         <button type="button" aria-label={deleteLabel} data-testid="swipe-delete"
           onClick={() => { setOpen(false); onDelete(); }}
-          onFocus={() => setOpen(true)}
-          onBlur={(e) => { if (!root.current?.contains(e.relatedTarget)) setOpen(false); }}
+          onFocus={(e) => {
+            // Hanya fokus keyboard (Tab) yang membuka panel. Fokus yang dikembalikan oleh dialog setelah ketukan/klik tidak boleh
+            // membuka ulang baris, karena itu menyembunyikan tombol di sisi kiri (mis. Pulihkan).
+            let keyboard = true;
+            try { keyboard = e.currentTarget.matches(':focus-visible'); } catch { /* browser lama tanpa :focus-visible */ }
+            if (keyboard) setOpen(true);
+          }}
+          onBlur={() => setOpen(false)} /* Tab ke kontrol lain di baris yang sama juga menutup panel, agar tidak ada fokus pada kontrol yang terpotong */
           className="flex w-full flex-col items-center justify-center gap-1 bg-danger text-xs font-medium text-white">
           <Trash2 size={20} aria-hidden /> Hapus
         </button>

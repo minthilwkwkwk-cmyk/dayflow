@@ -32,7 +32,6 @@ export function planInstances({ tasks, categories, from, to, existingKeys, makeI
         title: task.title,
         categoryId: task.categoryId,
         categoryName: catName(task.categoryId), // snapshot: tahan terhadap rename/hapus kategori
-        priority: task.priority,
         scheduledTime: task.scheduledTime ?? null,
         date,
         completed: false,

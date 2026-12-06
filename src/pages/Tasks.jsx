@@ -8,7 +8,7 @@ import TaskForm from '../components/TaskForm.jsx';
 import UndoToast from '../components/UndoToast.jsx';
 import ChoiceDialog from '../components/ChoiceDialog.jsx';
 import InstanceForm from '../components/InstanceForm.jsx';
-import { useCategories, useInstancesOn, useTasks } from '../hooks/useData.js';
+import { useCategories, useInstancesOn, useLastCategory, useTasks } from '../hooks/useData.js';
 import { ensureInstancesForDate, skipInstance, toggleInstance, unskipInstance } from '../services/instanceService.js';
 import { deleteTask, undoDeleteTask } from '../services/taskService.js';
 import { deleteMessage } from '../utils/deleteMessage.js';
@@ -30,6 +30,7 @@ export default function Tasks({ today }) {
   const categories = useCategories();
   const tasks = useTasks();
   const instances = useInstancesOn(date);
+  const lastCategory = useLastCategory();
 
   useEffect(() => { ensureInstancesForDate(date, today).catch(console.error); }, [date, today]);
 
@@ -44,6 +45,7 @@ export default function Tasks({ today }) {
   // Setelah menyimpan: sebutkan kapan tugas muncul. Tombol "Lihat" bila tugas tidak terlihat sekarang
   // (tanggal lain, atau tersembunyi oleh filter yang aktif); melompat ke tanggalnya dan mereset filter.
   function onSaved(task, created) {
+    ensureInstancesForDate(date, today).catch(console.error); // tanggal yang sedang dibuka bisa di luar cakrawala jadwal
     const { text, target } = saveMessage(task, { created, today });
     const needsJump = target && (target !== date || filtersActive(filters));
     showToast(text, undefined, needsJump ? { label: 'Lihat', onClick: () => { setFilters(DEFAULT_FILTERS); setDate(target); setToast(null); } } : undefined);
@@ -144,7 +146,7 @@ export default function Tasks({ today }) {
       {onceEditor && <InstanceForm instance={onceEditor.instance} categories={categories} today={today} onClose={() => setOnceEditor(null)} />}
 
       {editor && (
-        <TaskForm task={editor.task} categories={categories} today={today} defaultDate={date >= today ? date : today}
+        <TaskForm task={editor.task} categories={categories} today={today} defaultDate={date >= today ? date : today} defaultCategoryId={lastCategory}
           onSaved={onSaved} onClose={() => setEditor(null)} />
       )}
     </div>

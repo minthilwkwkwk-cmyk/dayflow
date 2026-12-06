@@ -1,5 +1,4 @@
 import { Search } from 'lucide-react';
-import { PRIORITIES } from '../utils/constants.js';
 
 const field = 'min-h-11 rounded-xl border border-line bg-surface px-3 text-sm';
 
@@ -14,10 +13,6 @@ export default function FilterBar({ filters, onChange, categories, showStatus = 
       <select aria-label="Filter kategori" value={filters.categoryId} onChange={(e) => onChange({ categoryId: e.target.value })} className={field}>
         <option value="all">Semua kategori</option>
         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-      <select aria-label="Filter prioritas" value={filters.priority} onChange={(e) => onChange({ priority: e.target.value })} className={field}>
-        <option value="all">Semua prioritas</option>
-        {Object.entries(PRIORITIES).map(([id, p]) => <option key={id} value={id}>{p.label}</option>)}
       </select>
       {showStatus && (
         <select aria-label="Filter status" value={filters.status} onChange={(e) => onChange({ status: e.target.value })} className={field}>

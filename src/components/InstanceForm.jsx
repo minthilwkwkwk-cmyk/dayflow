@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
-import Segmented from './Segmented.jsx';
-import { PRIORITIES } from '../utils/constants.js';
 import { formatDateID } from '../utils/format.js';
 import { updateInstanceOnce } from '../services/instanceService.js';
 import { ValidationError } from '../services/errors.js';
@@ -13,7 +11,6 @@ export default function InstanceForm({ instance, categories, today, onClose }) {
   const [f, setF] = useState({
     title: instance.title,
     categoryId: categories.some((c) => c.id === instance.categoryId) ? instance.categoryId : categories[0]?.id ?? '',
-    priority: instance.priority,
     scheduledTime: instance.scheduledTime ?? '',
   });
   const [errors, setErrors] = useState({});
@@ -54,11 +51,6 @@ export default function InstanceForm({ instance, categories, today, onClose }) {
             <input type="time" className={field} value={f.scheduledTime} onChange={(e) => setF({ ...f, scheduledTime: e.target.value })} />
             {errors.scheduledTime && <span role="alert" className="mt-1 block text-xs text-danger">{errors.scheduledTime}</span>}
           </label>
-        </div>
-        <div>
-          <span className="mb-1.5 block text-sm font-medium">Prioritas</span>
-          <Segmented label="Prioritas" value={f.priority} onChange={(priority) => setF({ ...f, priority })}
-            options={Object.entries(PRIORITIES).map(([id, p]) => [id, p.label])} />
         </div>
         {errors.instance && <p role="alert" className="text-sm text-danger">{errors.instance}</p>}
         <div className="flex justify-end gap-2">

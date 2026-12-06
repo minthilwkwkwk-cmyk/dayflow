@@ -55,8 +55,8 @@ test('filter & urutan: pending tidak mencakup dilewati; opsi dilewati; dilewati 
   assert.deepEqual(sortInstances(l).map((i) => i.taskId), ['todo', 'done', 'skip']);
 });
 test('CSV: status Dilewati', () => {
-  const csv = instancesToCsv([I('a', '2026-11-25', false, { skipped: true, scheduledTime: null, completedAt: null, priority: 'low' })]);
-  assert.match(csv, /,Rendah,,Dilewati,,/);
+  const csv = instancesToCsv([I('a', '2026-11-25', false, { skipped: true, scheduledTime: null, completedAt: null })]);
+  assert.match(csv, /,Work,,Dilewati,,a/);
 });
 test('shouldRebuild: yang bertanda keputusan-per-hari selamat selama masih terjadwal; dibersihkan bila tak terjadwal lagi', () => {
   const today = '2026-11-25';
@@ -81,10 +81,11 @@ test('rowActions: rutinitas vs sekali jalan, selesai, dilewati, lampau', () => {
   assert.equal(rowActions(I('t', today, false), undefined, today).hasTemplate, false);
 });
 test('validateInstanceInput', () => {
-  const ok = { title: ' Olahraga ', categoryId: 'c', priority: 'low', scheduledTime: '' };
+  const ok = { title: ' Olahraga ', categoryId: 'c', scheduledTime: '' };
   assert.equal(validateInstanceInput(ok, ['c']).valid, true);
   const bad = validateInstanceInput({ title: ' ', categoryId: 'x', priority: 'z', scheduledTime: '99:99' }, ['c']).errors;
-  for (const k of ['title', 'categoryId', 'priority', 'scheduledTime']) assert.ok(bad[k], k);
+  for (const k of ['title', 'categoryId', 'scheduledTime']) assert.ok(bad[k], k);
+  assert.ok(!bad.priority, 'prioritas tidak lagi divalidasi');
 });
 
 // ---------- layanan ----------
@@ -151,9 +152,9 @@ test('melewati hari lampau yang terlewat mempertahankan streak (excuse retroakti
 test('ubah hanya satu tanggal: hanya instance itu berubah, rutinitas utuh, dan selamat dari edit rutinitas', async () => {
   const t = await createTask(input(), '2026-11-23');
   const target = await on(t.id, '2026-11-27');
-  await updateInstanceOnce(target.id, { title: ' Olahraga sore ', categoryId: personal.id, priority: 'low', scheduledTime: '18:00' }, TODAY);
+  await updateInstanceOnce(target.id, { title: ' Olahraga sore ', categoryId: personal.id, scheduledTime: '18:00' }, TODAY);
   const changed = await on(t.id, '2026-11-27');
-  assert.deepEqual([changed.title, changed.categoryName, changed.categoryId, changed.priority, changed.scheduledTime, changed.overridden], ['Olahraga sore', 'Personal', personal.id, 'low', '18:00', true]);
+  assert.deepEqual([changed.title, changed.categoryName, changed.categoryId, changed.scheduledTime, changed.overridden], ['Olahraga sore', 'Personal', personal.id, '18:00', true]);
   assert.deepEqual(await db.tasks.get(t.id), t);                           // template tidak berubah
   assert.equal((await on(t.id, '2026-11-28')).title, 'Olahraga');          // hari lain tidak berubah
   await updateTask(t.id, input({ title: 'Lari pagi' }), TODAY);            // edit seluruh rutinitas

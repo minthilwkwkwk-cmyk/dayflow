@@ -1,4 +1,4 @@
-import { PRIORITY_IDS, SCHEMA_VERSION } from './constants.js';
+import { SCHEMA_VERSION } from './constants.js';
 import { isValidDateStr } from './date.js';
 import { TASK_TYPE, validateRecurrence } from './recurrence.js';
 import { TIME_RE } from './taskValidation.js';
@@ -65,7 +65,6 @@ function checkRecords(data, errors) {
     const w = `tasks[${i}]`;
     if (!isStr(t.title)) add(`${w}: judul wajib diisi.`);
     if (!categoryIds.has(t.categoryId)) add(`${w}: kategori tidak ditemukan.`);
-    if (!PRIORITY_IDS.includes(t.priority)) add(`${w}: prioritas tidak valid.`);
     if (!Object.values(TASK_TYPE).includes(t.type)) add(`${w}: jenis tugas tidak valid.`);
     if (!isValidDateStr(t.scheduledDate)) add(`${w}: tanggal tidak valid.`);
     if (t.scheduledTime && !TIME_RE.test(t.scheduledTime)) add(`${w}: jam tidak valid.`);
@@ -79,7 +78,6 @@ function checkRecords(data, errors) {
     const w = `taskInstances[${i}]`;
     if (!isStr(x.taskId)) add(`${w}: taskId wajib diisi.`);
     if (!isStr(x.title) || !isStr(x.categoryName) || !isStr(x.categoryId)) add(`${w}: snapshot tidak lengkap.`);
-    if (!PRIORITY_IDS.includes(x.priority)) add(`${w}: prioritas tidak valid.`);
     if (!isValidDateStr(x.date)) add(`${w}: tanggal tidak valid.`);
     if (typeof x.completed !== 'boolean') add(`${w}: completed harus true/false.`);
     if (x.completedAt !== null && typeof x.completedAt !== 'number') add(`${w}: completedAt tidak valid.`);

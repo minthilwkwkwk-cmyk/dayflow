@@ -27,17 +27,17 @@ test('instancesToCsv: header, urutan, status, CRLF, dan karakter khusus', () => 
     { taskId: 't1', date: '2026-11-24', title: '=HACK()', categoryName: 'Work', priority: 'high', scheduledTime: '06:30', completed: true, completedAt: new Date(2026, 10, 24, 7, 0).getTime() },
   ];
   const lines = instancesToCsv(rows).split('\r\n');
-  assert.equal(lines[0], 'Tanggal,Judul,Kategori,Prioritas,Jam,Status,Waktu selesai,ID tugas');
-  assert.equal(lines[1], "2026-11-24,'=HACK(),Work,Tinggi,06:30,Selesai,2026-11-24 07:00,t1");
-  assert.equal(lines[2], '2026-11-25,"Bayar, listrik",Finance,Rendah,,Belum selesai,,t2');
+  assert.equal(lines[0], 'Tanggal,Judul,Kategori,Jam,Status,Waktu selesai,ID tugas');
+  assert.equal(lines[1], "2026-11-24,'=HACK(),Work,06:30,Selesai,2026-11-24 07:00,t1");
+  assert.equal(lines[2], '2026-11-25,"Bayar, listrik",Finance,,Belum selesai,,t2');
   assert.equal(lines.length, 3);
   assert.equal(toCsv([], [{ header: 'A', value: () => 1 }]), 'A');
 });
 
 // ---------- Backup ----------
 const goodData = () => ({
-  tasks: [{ id: 't1', title: 'Lari', categoryId: 'c1', priority: 'high', type: 'RECURRING', scheduledDate: '2026-11-23', scheduledTime: '06:30', recurrence: { kind: 'daily' }, isActive: true, createdAt: 1, updatedAt: 1 }],
-  taskInstances: [{ id: 'i1', taskId: 't1', title: 'Lari', categoryId: 'c1', categoryName: 'Health', priority: 'high', scheduledTime: '06:30', date: '2026-11-23', completed: true, completedAt: 123 }],
+  tasks: [{ id: 't1', title: 'Lari', categoryId: 'c1', type: 'RECURRING', scheduledDate: '2026-11-23', scheduledTime: '06:30', recurrence: { kind: 'daily' }, isActive: true, createdAt: 1, updatedAt: 1 }],
+  taskInstances: [{ id: 'i1', taskId: 't1', title: 'Lari', categoryId: 'c1', categoryName: 'Health', scheduledTime: '06:30', date: '2026-11-23', completed: true, completedAt: 123 }],
   categories: [{ id: 'c1', name: 'Health', color: '#fb7185', icon: 'HeartPulse', createdAt: 1 }],
   settings: [{ key: 'theme', value: 'light' }],
   appMeta: [{ key: 'generatedThrough', value: '2026-12-07' }],
@@ -78,8 +78,8 @@ test('backup ditolak: duplikat id, duplikat (taskId, tanggal), kategori hilang',
   assert.match(errs(b), /minimal satu kategori/);
 });
 test('backup ditolak: field rusak pada task / instance / kategori', () => {
-  let b = good(); b.data.tasks[0].scheduledDate = '2026-02-30'; b.data.tasks[0].priority = 'urgent'; b.data.tasks[0].isActive = 'ya';
-  const m = errs(b); assert.match(m, /tanggal tidak valid/); assert.match(m, /prioritas tidak valid/); assert.match(m, /isActive/);
+  let b = good(); b.data.tasks[0].scheduledDate = '2026-02-30'; b.data.tasks[0].isActive = 'ya';
+  const m = errs(b); assert.match(m, /tanggal tidak valid/); assert.match(m, /isActive/);
   b = good(); b.data.tasks[0].recurrence = { kind: 'weekdays', weekdays: [] };
   assert.match(errs(b), /jadwal tidak valid/);
   b = good(); b.data.taskInstances[0].completed = 'true'; b.data.taskInstances[0].completedAt = 'kemarin';
@@ -117,4 +117,14 @@ test('canDeleteCategory: tidak ada / terakhir ditolak; dipakai template dilapork
   assert.equal(canDeleteCategory([cats[0]], tasks, 'a').ok, false);
   assert.deepEqual(canDeleteCategory(cats, tasks, 'a'), { ok: true, usedBy: 2 });
   assert.deepEqual(canDeleteCategory(cats, tasks, 'b'), { ok: true, usedBy: 0 });
+});
+
+test('backup LAMA yang masih memuat prioritas/deskripsi tetap valid (kolomnya diabaikan); backup baru tanpa kolom itu juga valid', () => {
+  const legacy = good();
+  legacy.data.tasks[0].priority = 'high'; legacy.data.tasks[0].description = 'catatan lama';
+  legacy.data.taskInstances[0].priority = 'urgent';                      // nilai yang dulu dianggap tidak valid
+  const r = validateBackup(JSON.parse(JSON.stringify(legacy)));
+  assert.equal(r.valid, true, r.errors.join('; '));
+  assert.equal(r.backup.data.tasks[0].priority, 'high');                 // dibiarkan apa adanya, bukan dihapus
+  assert.equal(validateBackup(good()).valid, true);
 });

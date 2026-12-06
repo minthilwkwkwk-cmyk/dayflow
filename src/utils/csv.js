@@ -1,5 +1,3 @@
-import { PRIORITIES } from './constants.js';
-
 const pad = (n) => String(n).padStart(2, '0');
 
 /** 'YYYY-MM-DD HH:mm' dalam waktu lokal. */
@@ -29,7 +27,6 @@ const COLUMNS = [
   { header: 'Tanggal', value: (i) => i.date },
   { header: 'Judul', value: (i) => i.title },
   { header: 'Kategori', value: (i) => i.categoryName },
-  { header: 'Prioritas', value: (i) => PRIORITIES[i.priority]?.label ?? i.priority },
   { header: 'Jam', value: (i) => i.scheduledTime ?? '' },
   { header: 'Status', value: (i) => (i.skipped ? 'Dilewati' : i.completed ? 'Selesai' : 'Belum selesai') },
   { header: 'Waktu selesai', value: (i) => formatLocalDateTime(i.completedAt) },

@@ -53,7 +53,9 @@ export async function rebuildFutureInstances(task, today, horizon = HORIZON_DAYS
   return db.transaction('rw', db.tasks, db.taskInstances, db.categories, db.appMeta, async () => {
     await db.taskInstances.where('taskId').equals(task.id).and((i) => shouldRebuild(i, task, today)).delete();
     const from = task.type === 'ONE_TIME' ? task.scheduledDate : task.scheduledDate > today ? task.scheduledDate : today;
-    const to = addDays(today, horizon);
+    const horizonEnd = addDays(today, horizon);
+    // Tugas sekali jalan hanya punya satu instance: selalu dibuat di tanggalnya, walau lebih jauh dari cakrawala.
+    const to = task.type === 'ONE_TIME' && task.scheduledDate > horizonEnd ? task.scheduledDate : horizonEnd;
     if (from > to) return 0;
     const plan = planInstances({
       tasks: [task], categories: await categoryMap(), from, to,
@@ -112,7 +114,7 @@ export async function unskipInstance(id) {
 }
 
 /**
- * Mengubah satu tanggal saja (judul, kategori, prioritas, jam). Rutinitasnya tidak berubah, dan perubahan ini
+ * Mengubah satu tanggal saja (judul, kategori, jam). Rutinitasnya tidak berubah, dan perubahan ini
  * tidak tertimpa saat rutinitas diedit kemudian (overridden). Hanya hari ini/mendatang yang belum selesai.
  */
 export async function updateInstanceOnce(id, input, today) {
@@ -127,7 +129,7 @@ export async function updateInstanceOnce(id, input, today) {
     if (!valid) throw new ValidationError(errors);
     const cat = cats.find((c) => c.id === input.categoryId);
     await db.taskInstances.update(id, {
-      title: input.title.trim(), categoryId: cat.id, categoryName: cat.name, priority: input.priority,
+      title: input.title.trim(), categoryId: cat.id, categoryName: cat.name,
       scheduledTime: input.scheduledTime || null, overridden: true,
     });
   });

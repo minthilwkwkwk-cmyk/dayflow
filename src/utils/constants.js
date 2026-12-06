@@ -1,10 +1,3 @@
-export const PRIORITIES = {
-  high: { label: 'Tinggi', rank: 0 },
-  medium: { label: 'Sedang', rank: 1 },
-  low: { label: 'Rendah', rank: 2 },
-};
-export const PRIORITY_IDS = Object.keys(PRIORITIES);
-
 export const WEEK_START = 1; // Senin. Menjadi preferensi pengguna di Phase 4 (Settings).
 export const WEEKDAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']; // index = Date.getDay()
 export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // tampilan Senin..Minggu

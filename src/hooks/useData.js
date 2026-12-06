@@ -18,3 +18,9 @@ export function useWeekStart() {
   const row = useLiveQuery(() => db.settings.get('weekStart'), []);
   return row?.value === 0 ? 0 : 1;
 }
+
+/** Kategori yang terakhir dipakai saat membuat tugas (id) atau null. Dipakai sebagai bawaan agar menambah tugas cukup mengetik judul. */
+export function useLastCategory() {
+  const row = useLiveQuery(() => db.settings.get('lastCategory'), []);
+  return row?.value ?? null;
+}

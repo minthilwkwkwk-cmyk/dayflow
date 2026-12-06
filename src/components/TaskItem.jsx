@@ -1,5 +1,5 @@
 import { Check, Pencil, RotateCcw, SkipForward } from 'lucide-react';
-import { CategoryChip, PriorityBadge } from './Badges.jsx';
+import { CategoryChip } from './Badges.jsx';
 import SwipeableRow from './SwipeableRow.jsx';
 
 /** Satu baris checklist (task instance). Nama kategori memakai snapshot; warna dari kategori aktif. */
@@ -32,7 +32,6 @@ export default function TaskItem({ instance, category, onToggle, onEdit, onDelet
         <p className={`truncate font-medium ${done || skipped ? 'text-muted line-through' : ''}`}>{instance.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
           <CategoryChip name={instance.categoryName} color={category?.color} icon={category?.icon} />
-          <PriorityBadge priority={instance.priority} />
           {instance.scheduledTime && <span>{instance.scheduledTime}</span>}
           {skipped && <span className="font-medium">Dilewati</span>}
         </div>

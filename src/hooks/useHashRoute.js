@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-
-export const ROUTES = ['dashboard', 'tasks', 'calendar', 'statistics', 'settings'];
-const parse = () => { const h = window.location.hash.replace(/^#\/?/, ''); return ROUTES.includes(h) ? h : 'dashboard'; };
+import { parseRoute } from '../utils/route.js';
 
 /** Hash routing: tidak butuh konfigurasi server, aman di GitHub Pages dan saat offline. */
 export function useHashRoute() {
-  const [route, setRoute] = useState(parse);
+  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const on = () => setRoute(parse());
+    const on = () => setRoute(parseRoute(window.location.hash));
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
